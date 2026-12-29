@@ -489,6 +489,31 @@
   </div>
 
   <!-- =========================================================
+       6B. FULLSCREEN PDF EVIDENCE LIGHTBOX
+       ========================================================= -->
+  <div id="pdf-lightbox" onclick="if(event.target === this) closePdfLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 bg-slateink-950/85 backdrop-blur-md">
+    <div class="bg-parchment-100 w-full max-w-6xl h-[94vh] rounded-2xl shadow-2xl border border-brass-400/60 flex flex-col overflow-hidden">
+      <div class="bg-gradient-to-r from-slateink-900 via-ivy-800 to-slateink-900 text-parchment-50 px-4 sm:px-6 py-3.5 border-b border-brass-400/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-xl shrink-0">📕</span>
+          <div class="min-w-0">
+            <div id="pdf-lightbox-meta" class="text-[10px] font-mono uppercase tracking-widest text-brass-300 truncate">Hồ sơ Minh chứng PDF</div>
+            <h3 id="pdf-lightbox-title" class="font-serif font-bold text-lg sm:text-xl text-parchment-50 truncate">Minh chứng bài tập</h3>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="pdf-lightbox-open" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-parchment-100 border border-white/15 text-xs font-medium transition">↗ Mở tab mới</a>
+          <a id="pdf-lightbox-download" href="#" download class="px-3 py-1.5 rounded-xl bg-ivy-700 hover:bg-ivy-600 text-parchment-50 border border-brass-400/40 text-xs font-semibold transition">⬇ Tải PDF</a>
+          <button onclick="closePdfLightbox()" class="px-3 py-1.5 rounded-xl bg-brass-500/25 hover:bg-brass-500/40 text-brass-300 border border-brass-400/50 text-xs font-semibold transition">✕ Đóng</button>
+        </div>
+      </div>
+      <div class="flex-1 bg-slateink-900/10 relative">
+        <iframe id="pdf-lightbox-frame" src="" title="Trình xem PDF Minh chứng" class="w-full h-full border-0 bg-white"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
        7. ACADEMIC PRINT / PDF DOSSIER MODE
        ========================================================= -->
   <div id="print-dossier">
@@ -674,13 +699,141 @@
         e.preventDefault();
         enter3DScene();
       } else if (!introVisible && e.key === 'Escape') {
-        closeModal();
+        const pdfLb = document.getElementById('pdf-lightbox');
+        if (pdfLb && !pdfLb.classList.contains('hidden')) {
+          closePdfLightbox();
+        } else {
+          closeModal();
+        }
       }
     });
 
     // =========================================================
     // B. STRUCTURED ACADEMIC DATA
     // =========================================================
+    const PDF_EVIDENCE = {
+      bai1: {
+        file: 'assets/pdfs/bai-1.pdf',
+        title: 'Hồ sơ Minh chứng Bài 1 – Quản lý tệp tin & Thư mục trên macOS',
+        meta: '7 trang • 14 ảnh chụp thao tác thực tế trên Finder • 639 KB'
+      },
+      bai2: {
+        file: 'assets/pdfs/bai-2.pdf',
+        title: 'Báo cáo Minh chứng Bài 2 – Tìm kiếm & Đánh giá Thông tin Học thuật',
+        meta: '3 trang • Báo cáo đầy đủ 5 truy vấn & 10 tài liệu Luật Kinh tế • 229 KB'
+      },
+      bai3: {
+        file: 'assets/pdfs/bai-3.pdf',
+        title: 'Báo cáo Minh chứng Bài 3 – Kỹ thuật Viết Prompt Hiệu quả (GPT-4o)',
+        meta: '6 trang • Đầy đủ 3 tác vụ × 3 cấp độ & Khung C.A.R.E • 405 KB'
+      },
+      bai4: {
+        file: 'assets/pdfs/bai-4.pdf',
+        title: 'Báo cáo Minh chứng Bài 4 – Điều phối Nhóm NCKH 9 Thành viên',
+        meta: '11 trang • 8 ảnh minh chứng Trello, Docs, Drive & Discord Webhook • 688 KB'
+      },
+      bai5: {
+        file: 'assets/pdfs/bai-5.pdf',
+        title: 'Báo cáo Minh chứng Bài 5 – Sáng tạo Infographic với AI Tạo sinh',
+        meta: '10 trang • 6 ảnh quá trình AI Workflow & Infographic V1–V3 • 688 KB'
+      },
+      bai6: {
+        file: 'assets/pdfs/bai-6.pdf',
+        title: 'Báo cáo Minh chứng Bài 6 – Sử dụng AI Có trách nhiệm & Liêm chính Học thuật',
+        meta: '7 trang • So sánh HLU–VNU–VinUni, Nhật ký bắt lỗi Gemini & APA 7 • 684 KB'
+      },
+      zapier: {
+        file: 'assets/pdfs/bai-7.pdf',
+        title: 'Báo cáo Minh chứng Dự án Mở rộng (Bài 7D) – Tự động hóa với Zapier',
+        meta: '9 trang • 6 ảnh thiết lập Trigger–Action Google Forms → Gmail • 729 KB'
+      }
+    };
+
+    function renderEvidenceCard(key, isPrint = false) {
+      const ev = PDF_EVIDENCE[key];
+      if (!ev) return '';
+      if (isPrint) {
+        return `
+          <div class="bg-parchment-50 rounded-xl p-4 border border-brass-400/50 text-xs flex items-center justify-between gap-3">
+            <div>
+              <div class="font-mono text-[10px] font-bold uppercase text-ivy-700">Hồ sơ Minh chứng Đính kèm (PDF)</div>
+              <div class="font-bold text-slateink-900 mt-0.5">${ev.title}</div>
+              <div class="text-slateink-700 mt-0.5">${ev.meta}</div>
+            </div>
+            <div class="font-mono text-[10px] text-ivy-800 text-right shrink-0">
+              https://phamhuutienhn-collab.github.io/digital-portfolio-3d/${ev.file}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="bg-parchment-50 rounded-2xl border border-brass-400/55 shadow-sm overflow-hidden">
+          <div class="bg-gradient-to-r from-slateink-900 via-ivy-800 to-slateink-900 text-parchment-50 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-brass-400/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-brass-500/20 border border-brass-400/50 flex items-center justify-center text-xl shrink-0">📕</div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full bg-brass-500/25 border border-brass-400/50 text-brass-300 font-mono text-[10px] font-bold uppercase">Minh chứng PDF gốc</span>
+                  <span class="text-[11px] text-parchment-300 truncate">${ev.meta}</span>
+                </div>
+                <h4 class="font-serif font-bold text-base sm:text-lg text-parchment-50 mt-0.5 truncate">${ev.title}</h4>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button onclick="toggleInlinePdf('${key}')" id="pdf-toggle-${key}" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-parchment-100 border border-white/15 text-xs font-medium transition">
+                ▲ Thu gọn khung xem
+              </button>
+              <button onclick="openPdfLightbox('${key}')" class="px-3 py-1.5 rounded-xl bg-brass-500/25 hover:bg-brass-500/40 text-brass-300 border border-brass-400/50 text-xs font-semibold transition">
+                ⛶ Xem toàn màn hình
+              </button>
+              <a href="${ev.file}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-parchment-100 border border-white/15 text-xs font-medium transition">
+                ↗ Tab mới
+              </a>
+              <a href="${ev.file}" download class="px-3 py-1.5 rounded-xl bg-ivy-700 hover:bg-ivy-600 text-parchment-50 border border-brass-400/40 text-xs font-semibold transition">
+                ⬇ Tải PDF
+              </a>
+            </div>
+          </div>
+          <div id="pdf-inline-wrap-${key}" class="bg-slateink-900/5">
+            <iframe src="${ev.file}#view=FitH" title="${ev.title}" loading="lazy" class="w-full h-[500px] sm:h-[620px] border-0 bg-white block"></iframe>
+            <div class="px-4 py-2 bg-parchment-200/80 border-t border-parchment-300 text-[11px] text-slateink-700 flex flex-wrap items-center justify-between gap-2">
+              <span>💡 Mẹo cho Giảng viên: Bấm <strong>⛶ Xem toàn màn hình</strong> để đọc bản lớn rõ nét hơn.</span>
+              <a href="${ev.file}" target="_blank" rel="noopener" class="text-ivy-700 font-semibold hover:underline">Nếu dùng điện thoại/iPad, bấm mở trực tiếp tệp PDF tại đây →</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleInlinePdf(key) {
+      const wrap = document.getElementById('pdf-inline-wrap-' + key);
+      const btn = document.getElementById('pdf-toggle-' + key);
+      if (!wrap || !btn) return;
+      const isHidden = wrap.classList.toggle('hidden');
+      btn.textContent = isHidden ? '▼ Mở khung xem trực tiếp' : '▲ Thu gọn khung xem';
+    }
+
+    function openPdfLightbox(key) {
+      const ev = PDF_EVIDENCE[key];
+      if (!ev) return;
+      document.getElementById('pdf-lightbox-title').textContent = ev.title;
+      document.getElementById('pdf-lightbox-meta').textContent = ev.meta;
+      document.getElementById('pdf-lightbox-open').href = ev.file;
+      document.getElementById('pdf-lightbox-download').href = ev.file;
+      document.getElementById('pdf-lightbox-frame').src = ev.file + '#view=FitH';
+      const lb = document.getElementById('pdf-lightbox');
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+    }
+
+    function closePdfLightbox() {
+      const lb = document.getElementById('pdf-lightbox');
+      if (!lb) return;
+      lb.classList.add('hidden');
+      lb.classList.remove('flex');
+      document.getElementById('pdf-lightbox-frame').src = '';
+    }
+
     const BAI2_SOURCES = [
       { stt: 1, title: "Nguyễn, V. A. (2022). 'Bàn về chế tài phạt vi phạm hợp đồng theo Luật Thương mại 2005 – Bất cập và kiến nghị hoàn thiện'. Tạp chí Luật học, số 4(263), tr. 15–28.", type: "Bài báo khoa học", cat: "journal", criteria: "Tác giả uy tín, tạp chí chuyên ngành có phản biện kín.", rank: "Rất cao (Mức 4)" },
       { stt: 2, title: "Trần, H. B. (2023). 'Thực tiễn giải quyết tranh chấp hợp đồng thương mại và bài học cho doanh nghiệp Việt Nam'. Tạp chí Nghiên cứu Lập pháp, số 12(484), tr. 45–56.", type: "Bài báo khoa học", cat: "journal", criteria: "Phân tích thực tiễn lập pháp sâu sắc, trích dẫn chuẩn.", rank: "Rất cao (Mức 4)" },
@@ -880,6 +1033,8 @@
               </ol>
             </div>
           </div>
+
+          ${renderEvidenceCard('bai1', isPrint)}
         </div>
       `;
     }
@@ -947,6 +1102,8 @@
             </div>
             <p class="text-[11px] text-slateink-700 mt-3 pt-2 border-t border-parchment-300"><strong>4 Tiêu chí thẩm định chuẩn:</strong> (1) Tác giả & Cơ quan xuất bản uy tín; (2) Phương pháp phân tích luật viết & án lệ khách quan; (3) Hệ thống trích dẫn minh bạch; (4) Tính cập nhật cao (2021–2024).</p>
           </div>
+
+          ${renderEvidenceCard('bai2', isPrint)}
         </div>
       `;
     }
@@ -1025,11 +1182,13 @@
               </p>
             </div>
           </div>
+
+          ${renderEvidenceCard('bai3', isPrint)}
         </div>
       `;
     }
 
-    function getBai4HTML() {
+    function getBai4HTML(isPrint = false) {
       return `
         <div class="space-y-5">
           <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
@@ -1074,11 +1233,13 @@
               </tbody>
             </table>
           </div>
+
+          ${renderEvidenceCard('bai4', isPrint)}
         </div>
       `;
     }
 
-    function getBai5HTML() {
+    function getBai5HTML(isPrint = false) {
       return `
         <div class="space-y-5">
           <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
@@ -1173,11 +1334,13 @@
               </div>
             </div>
           </div>
+
+          ${renderEvidenceCard('bai5', isPrint)}
         </div>
       `;
     }
 
-    function getBai6HTML() {
+    function getBai6HTML(isPrint = false) {
       return `
         <div class="space-y-5">
           <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
@@ -1245,11 +1408,13 @@
               </div>
             </div>
           </div>
+
+          ${renderEvidenceCard('bai6', isPrint)}
         </div>
       `;
     }
 
-    function getZapierHTML() {
+    function getZapierHTML(isPrint = false) {
       return `
         <div class="space-y-5">
           <div class="bg-parchment-50 border-l-4 border-ivy-700 p-4 rounded-r-xl border border-parchment-300">
@@ -1299,6 +1464,8 @@
               </tbody>
             </table>
           </div>
+
+          ${renderEvidenceCard('zapier', isPrint)}
         </div>
       `;
     }
@@ -1338,14 +1505,14 @@
 
     function getReflectionAndRubricHTML(isPrint = false) {
       const rubricItems = [
-        { stt: 1, name: "Thiết kế & cấu trúc Portfolio", max: "3đ", desc: "Trang bìa giới thiệu cá nhân kèm ảnh nghệ thuật, không gian 3D Harvard Yard (5 công trình, Procedural Textures, 3 chế độ ánh sáng), bảng màu Ivy League, 2 Infographic & xuất PDF chuẩn.", action: "closeModal(); resetOverview();" },
-        { stt: 2, name: "Nhiệm vụ 1: Quản lý tệp & thư mục", max: "1đ", desc: "Mô phỏng macOS Finder tương tác, cấu trúc 3 tầng khoa học & quy tắc đặt tên chuẩn hóa.", action: "openSection('projects', 'bai1')" },
-        { stt: 3, name: "Nhiệm vụ 2: Tìm kiếm & đánh giá", max: "1đ", desc: "5 chuỗi truy vấn (>4 toán tử nâng cao), bảng lọc tương tác 10 nguồn Luật Kinh tế theo 4 tiêu chí.", action: "openSection('projects', 'bai2')" },
-        { stt: 4, name: "Nhiệm vụ 3: Viết Prompt hiệu quả", max: "1đ", desc: "So sánh 3 tác vụ × 3 cấp độ trên GPT-4o, phân tích 4 cơ chế LLM & Khung C.A.R.E.", action: "openSection('projects', 'bai3')" },
-        { stt: 5, name: "Nhiệm vụ 4: Hợp tác trực tuyến", max: "1đ", desc: "Hệ sinh thái Trello (Butler) – Docs – Drive – Discord (Webhook) cho nhóm NCKH 9 người + Zapier.", action: "openSection('projects', 'bai4')" },
-        { stt: 6, name: "Nhiệm vụ 5: Sáng tạo nội dung AI", max: "1đ", desc: "Trưng bày trực quan Infographic V3 thuê trọ (custom SVG), tỷ trọng 35% AI – 65% Cá nhân.", action: "openSection('projects', 'bai5')" },
-        { stt: 7, name: "Nhiệm vụ 6: AI có trách nhiệm", max: "1đ", desc: "So sánh chính sách HLU–VNU–VinUni, bắt lỗi ảo giác Gemini, APA 7 & Infographic 6 nguyên tắc.", action: "openSection('projects', 'bai6')" },
-        { stt: 8, name: "Tổng kết & đánh giá bản thân", max: "1đ", desc: "Phân tích sâu sắc sự trưởng thành, thách thức & kế hoạch ứng dụng vào học bổng, Pháp chế, Cao học.", action: "openSection('reflection')" }
+        { stt: 1, name: "Thiết kế & cấu trúc Portfolio", max: "3đ", desc: "Trang bìa giới thiệu cá nhân kèm ảnh nghệ thuật, không gian 3D Harvard Yard (5 công trình, Procedural Textures, 3 chế độ ánh sáng), bảng màu Ivy League, 2 Infographic & xuất PDF chuẩn.", action: "closeModal(); resetOverview();", pdfKey: null },
+        { stt: 2, name: "Nhiệm vụ 1: Quản lý tệp & thư mục", max: "1đ", desc: "Mô phỏng macOS Finder tương tác, cấu trúc 3 tầng khoa học, quy tắc đặt tên chuẩn hóa & hồ sơ PDF minh chứng 14 ảnh thao tác.", action: "openSection('projects', 'bai1')", pdfKey: "bai1" },
+        { stt: 3, name: "Nhiệm vụ 2: Tìm kiếm & đánh giá", max: "1đ", desc: "5 chuỗi truy vấn (>4 toán tử nâng cao), bảng lọc tương tác 10 nguồn Luật Kinh tế theo 4 tiêu chí & báo cáo PDF đầy đủ.", action: "openSection('projects', 'bai2')", pdfKey: "bai2" },
+        { stt: 4, name: "Nhiệm vụ 3: Viết Prompt hiệu quả", max: "1đ", desc: "So sánh 3 tác vụ × 3 cấp độ trên GPT-4o, phân tích 4 cơ chế LLM, Khung C.A.R.E & báo cáo PDF minh chứng.", action: "openSection('projects', 'bai3')", pdfKey: "bai3" },
+        { stt: 5, name: "Nhiệm vụ 4: Hợp tác trực tuyến", max: "1đ", desc: "Hệ sinh thái Trello (Butler) – Docs – Drive – Discord (Webhook) cho nhóm NCKH 9 người + Zapier & báo cáo PDF minh chứng.", action: "openSection('projects', 'bai4')", pdfKey: "bai4" },
+        { stt: 6, name: "Nhiệm vụ 5: Sáng tạo nội dung AI", max: "1đ", desc: "Trưng bày trực quan Infographic V3 thuê trọ (custom SVG), tỷ trọng 35% AI – 65% Cá nhân & báo cáo PDF 10 trang.", action: "openSection('projects', 'bai5')", pdfKey: "bai5" },
+        { stt: 7, name: "Nhiệm vụ 6: AI có trách nhiệm", max: "1đ", desc: "So sánh chính sách HLU–VNU–VinUni, bắt lỗi ảo giác Gemini, APA 7, Infographic 6 nguyên tắc & báo cáo PDF minh chứng.", action: "openSection('projects', 'bai6')", pdfKey: "bai6" },
+        { stt: 8, name: "Tổng kết & đánh giá bản thân", max: "1đ", desc: "Phân tích sâu sắc sự trưởng thành, thách thức & kế hoạch ứng dụng vào học bổng, Pháp chế, Cao học.", action: "openSection('reflection')", pdfKey: null }
       ];
 
       return `
@@ -1405,7 +1572,7 @@
                     <td class="py-2.5 px-3 font-bold text-slateink-900">${it.name}</td>
                     <td class="py-2.5 px-3 text-center font-mono font-bold text-ivy-700">${it.max}</td>
                     <td class="py-2.5 px-3 text-slateink-700">${it.desc}</td>
-                    ${!isPrint ? `<td class="py-2.5 px-3 text-center"><button onclick="${it.action}" class="px-2.5 py-1 rounded-lg bg-ivy-700 hover:bg-ivy-800 text-parchment-50 font-semibold text-[11px] whitespace-nowrap">Mở →</button></td>` : ''}
+                    ${!isPrint ? `<td class="py-2.5 px-3 text-center"><div class="inline-flex items-center gap-1"><button onclick="${it.action}" class="px-2.5 py-1 rounded-lg bg-ivy-700 hover:bg-ivy-800 text-parchment-50 font-semibold text-[11px] whitespace-nowrap">Mở →</button>${it.pdfKey ? `<button onclick="openPdfLightbox('${it.pdfKey}')" class="px-2 py-1 rounded-lg bg-brass-500/20 hover:bg-brass-500/35 text-slateink-900 border border-brass-400/50 font-semibold text-[11px] whitespace-nowrap" title="Xem nhanh PDF minh chứng">📕 PDF</button>` : ''}</div></td>` : ''}
                   </tr>
                 `).join('')}
               </tbody>
@@ -1519,10 +1686,10 @@
             ${getBai1HTML(true)}
             <div class="print-break-before pt-2">${getBai2HTML(true)}</div>
             <div class="print-break-before pt-2">${getBai3HTML(true)}</div>
-            <div class="print-break-before pt-2">${getBai4HTML()}</div>
-            <div class="print-break-before pt-2">${getBai5HTML()}</div>
-            <div class="print-break-before pt-2">${getBai6HTML()}</div>
-            <div class="print-break-before pt-2">${getZapierHTML()}</div>
+            <div class="print-break-before pt-2">${getBai4HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai5HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai6HTML(true)}</div>
+            <div class="print-break-before pt-2">${getZapierHTML(true)}</div>
           </div>
         </div>
 
