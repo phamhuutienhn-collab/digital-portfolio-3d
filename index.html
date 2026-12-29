@@ -1968,6 +1968,79 @@
         ironBar.position.set(0, 3.8, 0); gate.add(ironBar);
         scene.add(gate);
 
+        // Architectural roof helpers (exact rectangular hip roofs & classical triangular pediments)
+        function makeHipRoof(width, depth, height, ridgeFrac, material) {
+          const hw = width / 2;
+          const hd = depth / 2;
+          // Ridge runs along the longer horizontal axis so hip slopes stay balanced
+          const ridgeHalfX = width >= depth ? hw * ridgeFrac : 0;
+          const ridgeHalfZ = depth > width ? hd * ridgeFrac : 0;
+
+          const p0 = [-hw, 0,  hd]; // front-left
+          const p1 = [ hw, 0,  hd]; // front-right
+          const p2 = [ hw, 0, -hd]; // back-right
+          const p3 = [-hw, 0, -hd]; // back-left
+          const r0 = [-ridgeHalfX, height,  ridgeHalfZ];
+          const r1 = [ ridgeHalfX, height, -ridgeHalfZ];
+
+          const positions = [];
+          const uvs = [];
+          function addTri(a, b, c) {
+            positions.push(...a, ...b, ...c);
+            uvs.push(
+              (a[0] + hw) / 4, (a[1] + a[2] + hd) / 4,
+              (b[0] + hw) / 4, (b[1] + b[2] + hd) / 4,
+              (c[0] + hw) / 4, (c[1] + c[2] + hd) / 4
+            );
+          }
+
+          if (width >= depth) {
+            // Front slope (+Z): p0 -> p1 -> r1 -> r0
+            addTri(p0, p1, r1); addTri(p0, r1, r0);
+            // Back slope (-Z): p2 -> p3 -> r0 -> r1
+            addTri(p2, p3, r0); addTri(p2, r0, r1);
+            // Right hip (+X): p1 -> p2 -> r1
+            addTri(p1, p2, r1);
+            // Left hip (-X): p3 -> p0 -> r0
+            addTri(p3, p0, r0);
+          } else {
+            // Right slope (+X): p1 -> p2 -> r1 -> r0
+            addTri(p1, p2, r1); addTri(p1, r1, r0);
+            // Left slope (-X): p3 -> p0 -> r0 -> r1
+            addTri(p3, p0, r0); addTri(p3, r0, r1);
+            // Front hip (+Z): p0 -> p1 -> r0
+            addTri(p0, p1, r0);
+            // Back hip (-Z): p2 -> p3 -> r1
+            addTri(p2, p3, r1);
+          }
+          // Underside cap so roof never looks hollow from low camera angles
+          addTri(p0, p3, p2); addTri(p0, p2, p1);
+
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+          geo.computeVertexNormals();
+          const mesh = new THREE.Mesh(geo, material);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          return mesh;
+        }
+
+        function makePediment(width, height, depth, material) {
+          const shape = new THREE.Shape();
+          shape.moveTo(-width / 2, 0);
+          shape.lineTo(width / 2, 0);
+          shape.lineTo(0, height);
+          shape.closePath();
+          const geo = new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false });
+          geo.translate(0, 0, -depth / 2);
+          geo.computeVertexNormals();
+          const mesh = new THREE.Mesh(geo, material);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          return mesh;
+        }
+
         // 3. LANDMARK 2: WIDENER LIBRARY (Beaux-Arts, z: -22)
         const widener = new THREE.Group();
         widener.position.set(0, 0, -22);
@@ -1984,13 +2057,18 @@
           const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 7.2, 14), matLime);
           col.position.set(c * 1.9, 5.4, 7.8); col.castShadow = true; widener.add(col);
         }
-        const entab = new THREE.Mesh(new THREE.BoxGeometry(17.2, 1.1, 2.8), matLime);
-        entab.position.set(0, 9.4, 7.4); widener.add(entab);
-        const pediment = new THREE.Mesh(new THREE.ConeGeometry(8.8, 2.4, 3), matLime);
-        pediment.rotation.y = Math.PI / 6; pediment.scale.set(1.05, 1, 0.25);
-        pediment.position.set(0, 11.1, 7.6); widener.add(pediment);
-        const wRoof = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.8, 13.4), matVerdigris);
-        wRoof.position.y = 9.9; widener.add(wRoof);
+        const entab = new THREE.Mesh(new THREE.BoxGeometry(17.4, 1.05, 3.0), matLime);
+        entab.position.set(0, 9.45, 7.3); entab.castShadow = true; widener.add(entab);
+        const pediment = makePediment(17.0, 2.25, 2.75, matLime);
+        pediment.position.set(0, 9.95, 7.42); widener.add(pediment);
+        const pedimentRoof = makePediment(17.8, 2.55, 2.65, matVerdigris);
+        pedimentRoof.position.set(0, 9.95, 7.28); widener.add(pedimentRoof);
+        const wCornice = new THREE.Mesh(new THREE.BoxGeometry(24.8, 0.55, 13.8), matLime);
+        wCornice.position.y = 9.72; wCornice.castShadow = true; widener.add(wCornice);
+        const wRoof = makeHipRoof(24.0, 13.0, 2.1, 0.55, matVerdigris);
+        wRoof.position.y = 10.0; widener.add(wRoof);
+        const wSkylight = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.55, 3.2), matLime);
+        wSkylight.position.y = 12.1; widener.add(wSkylight);
         [-8.5, -5.5, 5.5, 8.5].forEach(wx => {
           const win = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.8), matWindow);
           win.position.set(wx, 5.2, 7.25); widener.add(win);
@@ -2003,11 +2081,15 @@
         langdell.rotation.y = Math.PI / 2;
         const lBase = new THREE.Mesh(new THREE.BoxGeometry(22, 8.8, 11), matLime);
         lBase.position.y = 4.4; lBase.castShadow = true; lBase.receiveShadow = true; langdell.add(lBase);
-        const lRoof = new THREE.Mesh(new THREE.BoxGeometry(22.6, 0.7, 11.6), matSlate);
-        lRoof.position.y = 9.1; langdell.add(lRoof);
+        const lCornice = new THREE.Mesh(new THREE.BoxGeometry(22.8, 0.85, 12.9), matLime);
+        lCornice.position.set(0, 8.65, 0.45); lCornice.castShadow = true; langdell.add(lCornice);
+        const lRoof = makeHipRoof(22.0, 12.0, 1.9, 0.52, matSlate);
+        lRoof.position.set(0, 9.05, 0.35); langdell.add(lRoof);
+        const lStep = new THREE.Mesh(new THREE.BoxGeometry(22.4, 0.45, 2.4), matLime);
+        lStep.position.set(0, 0.225, 5.85); lStep.receiveShadow = true; langdell.add(lStep);
         for (let c = -4; c <= 4; c++) {
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.6, 12), matLime);
-          col.position.set(c * 2.1, 4.2, 5.9); col.castShadow = true; langdell.add(col);
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.9, 12), matLime);
+          col.position.set(c * 2.1, 4.35, 6.0); col.castShadow = true; langdell.add(col);
           if (c < 4) {
             const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 4.6), matWindow);
             win.position.set(c * 2.1 + 1.05, 4.5, 5.56); langdell.add(win);
@@ -2020,16 +2102,23 @@
         massHall.position.set(23, 0, 4);
         massHall.rotation.y = -Math.PI / 2;
         const mBody = new THREE.Mesh(new THREE.BoxGeometry(17, 7.2, 9.5), matBrick);
-        mBody.position.y = 3.6; mBody.castShadow = true; massHall.add(mBody);
-        const mRoof = new THREE.Mesh(new THREE.ConeGeometry(12.2, 3.6, 4), matSlate);
-        mRoof.rotation.y = Math.PI / 4; mRoof.scale.set(1.05, 1, 0.62);
-        mRoof.position.y = 9.0; mRoof.castShadow = true; massHall.add(mRoof);
-        [-5.5, 5.5].forEach(cx => {
-          const chim = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.2, 1.1), matBrick);
-          chim.position.set(cx, 9.5, 0); massHall.add(chim);
+        mBody.position.y = 3.6; mBody.castShadow = true; mBody.receiveShadow = true; massHall.add(mBody);
+        const mCornice = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.34, 10.1), matWhiteWood);
+        mCornice.position.y = 7.28; mCornice.castShadow = true; massHall.add(mCornice);
+        const mRoof = makeHipRoof(17.9, 10.4, 3.3, 0.48, matSlate);
+        mRoof.position.y = 7.45; massHall.add(mRoof);
+        [-5.2, 5.2].forEach(cx => {
+          const chim = new THREE.Mesh(new THREE.BoxGeometry(1.15, 3.2, 1.15), matBrick);
+          chim.position.set(cx, 9.7, 0); chim.castShadow = true; massHall.add(chim);
+          const chimCap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 1.35), matLime);
+          chimCap.position.set(cx, 11.4, 0); massHall.add(chimCap);
         });
-        const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 2.2, 8), matWhiteWood);
-        cupola.position.y = 11.2; massHall.add(cupola);
+        const cupolaBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 2.1), matWhiteWood);
+        cupolaBase.position.y = 10.75; massHall.add(cupolaBase);
+        const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.9, 1.8, 8), matWhiteWood);
+        cupola.position.y = 11.95; cupola.castShadow = true; massHall.add(cupola);
+        const cupolaCap = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.1, 8), matVerdigris);
+        cupolaCap.position.y = 13.35; massHall.add(cupolaCap);
         for (let wx = -6; wx <= 6; wx += 3) {
           [2.2, 5.1].forEach(wy => {
             const w = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.9), matWindow);
@@ -2045,19 +2134,25 @@
         church.position.set(20, 0, -18);
         church.rotation.y = -Math.PI / 4;
         const cBody = new THREE.Mesh(new THREE.BoxGeometry(13, 7.6, 10), matBrick);
-        cBody.position.y = 3.8; cBody.castShadow = true; church.add(cBody);
-        const cRoof = new THREE.Mesh(new THREE.ConeGeometry(9.6, 2.8, 4), matSlate);
-        cRoof.rotation.y = Math.PI / 4; cRoof.scale.set(1.0, 1, 0.78);
-        cRoof.position.y = 9.0; church.add(cRoof);
-        const spireBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 3.2), matWhiteWood);
-        spireBase.position.y = 10.6; church.add(spireBase);
-        const spireMid = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 3.6, 8), matWhiteWood);
-        spireMid.position.y = 13.8; church.add(spireMid);
+        cBody.position.y = 3.8; cBody.castShadow = true; cBody.receiveShadow = true; church.add(cBody);
+        const cCornice = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.34, 10.6), matWhiteWood);
+        cCornice.position.y = 7.68; cCornice.castShadow = true; church.add(cCornice);
+        const cRoof = makeHipRoof(13.9, 10.9, 2.9, 0.36, matSlate);
+        cRoof.position.y = 7.85; church.add(cRoof);
+        const spireBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 3.2), matWhiteWood);
+        spireBase.position.y = 11.2; spireBase.castShadow = true; church.add(spireBase);
+        const spireMid = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 3.6, 8), matWhiteWood);
+        spireMid.position.y = 14.3; spireMid.castShadow = true; church.add(spireMid);
         const spireTop = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5.2, 8), matWhiteWood);
-        spireTop.position.y = 18.2; church.add(spireTop);
+        spireTop.position.y = 18.7; spireTop.castShadow = true; church.add(spireTop);
+        // Portico columns + classical pedimented porch roof
+        const cPorticoEntab = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.55, 2.2), matWhiteWood);
+        cPorticoEntab.position.set(0, 7.05, 5.6); cPorticoEntab.castShadow = true; church.add(cPorticoEntab);
+        const cPorticoPediment = makePediment(7.8, 1.65, 2.1, matWhiteWood);
+        cPorticoPediment.position.set(0, 7.3, 5.6); church.add(cPorticoPediment);
         [-3.2, -1.1, 1.1, 3.2].forEach(cx => {
           const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 6.8, 12), matWhiteWood);
-          col.position.set(cx, 3.4, 5.6); church.add(col);
+          col.position.set(cx, 3.4, 6.1); col.castShadow = true; church.add(col);
         });
         scene.add(church);
 
